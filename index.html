@@ -175,6 +175,15 @@
   footer a { display:inline-block; transition:transform .2s ease; } footer a:hover { transform:translateY(-3px); }
   .brand { transition:letter-spacing .25s ease; } .brand:hover { letter-spacing:.03em; }
 
+  /* voiceover */
+  .vo { position:fixed; right:max(16px,env(safe-area-inset-right,0px)); bottom:calc(16px + env(safe-area-inset-bottom,0px)); z-index:20; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .vo button { font-family:"IBM Plex Mono",monospace; font-size:.8rem; padding:10px 14px; background:var(--card); color:var(--ink); border:1px solid var(--ink); border-radius:3px; cursor:pointer; box-shadow:4px 4px 0 var(--accent-2); transition:transform .15s ease; }
+  .vo button:hover { transform:translateY(-2px); }
+  .vo-now { font-family:"IBM Plex Mono",monospace; font-size:.72rem; color:var(--ink-soft); background:var(--card); padding:2px 8px; border-radius:2px; }
+  .vo-now:empty { display:none; }
+  .vo-play { margin:0 0 18px; background:transparent; color:var(--ink); cursor:pointer; }
+  .entry-links { margin:18px 0 0; }
+
 </style>
 </head>
 <body>
@@ -298,11 +307,11 @@
           <div class="media-strip">
             <div class="media-slot full"><video src="understaffed-programming-a.mp4" controls muted playsinline preload="metadata" aria-label="Under Staffed gameplay and systems demo"></video></div>
             <div class="media-slot"><img src="understaffed-art-a.png" alt="Under Staffed concept art, image 1" loading="lazy"></div>
-            <div class="media-slot"><img src="understaffed-art-d.png" alt="Under Staffed concept art, image 4" loading="lazy"></div>
-	    <div class="media-slot"><img src="understaffed-art-e.png" alt="Under Staffed concept art, image 4" loading="lazy"></div>
-	    <div class="media-slot"><img src="understaffed-art-f.png" alt="Under Staffed concept art, image 4" loading="lazy"></div>
-	    <div class="media-slot"><img src="understaffed-art-g.png" alt="Under Staffed concept art, image 4" loading="lazy"></div>
-	    <div class="media-slot"><img src="understaffed-art-h.png" alt="Under Staffed concept art, image 4" loading="lazy"></div>
+            <div class="media-slot"><img src="understaffed-art-d.png" alt="Under Staffed concept art, image 2" loading="lazy"></div>
+            <div class="media-slot"><img src="understaffed-art-e.png" alt="Under Staffed concept art, image 3" loading="lazy"></div>
+            <div class="media-slot"><img src="understaffed-art-f.png" alt="Under Staffed concept art, image 4" loading="lazy"></div>
+            <div class="media-slot"><img src="understaffed-art-g.png" alt="Under Staffed concept art, image 5" loading="lazy"></div>
+            <div class="media-slot"><img src="understaffed-art-h.png" alt="Under Staffed concept art, image 6" loading="lazy"></div>
           </div>
           <div class="entry-desc"><p><strong>The game</strong>You run a chronically understaffed business and juggle workers, stations, and customers to keep everyone happy and keep your job.</p><p><strong>My role</strong>I built the core worker system the whole game loop rests on: drag-and-drop worker control, area assignment, and behavior for every work station. I also owned the timer, interaction, door, and scripted UI systems, and wrote them modular so six teammates could build on top of them.</p></div>
         </div>
@@ -323,6 +332,7 @@
             <div class="media-slot"><img src="soundsmith-art-d.png" alt="Sound Smith concept art, image 4" loading="lazy"></div>
           </div>
           <div class="entry-desc"><p><strong>The game</strong>Players collect ingredients through rhythm minigames, then fight bosses to earn the right to return home and craft legendary instruments.</p><p><strong>My role</strong>I built the workstation randomization, inspect, and save systems and the boss battle logic. I also updated prefab logic across the project and implemented about 90% of the sound effects. In a rhythm game, audio is gameplay, so I treated it that way.</p></div>
+          <p class="entry-links"><a class="btn primary" href="https://classiccosmicband.itch.io/soundsmith" target="_blank" rel="noopener">Play on itch.io ↗</a></p>
         </div>
       </details>
       <details class="entry" id="cyber" data-cats="programming">
@@ -403,6 +413,11 @@
 </main>
 
 <footer><div class="wrap"><span>©2026 Xavier Rosario Torres</span><a href="#top">Back to top ↑</a></div></footer>
+
+<div class="vo" id="vo">
+  <button type="button" id="voBtn" aria-pressed="false"><span id="voLabel">Tap anywhere to start voiceover</span></button>
+  <span class="vo-now" id="voNow" aria-live="polite"></span>
+</div>
 
 <dialog class="lightbox" id="lightbox" aria-label="Image viewer">
   <button type="button" class="lb-btn lb-close" aria-label="Close image">✕</button>
@@ -504,7 +519,93 @@
   dlg.addEventListener('click', function () { dlg.close(); });
   dlg.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') show(idx - 1); if (e.key === 'ArrowRight') show(idx + 1); });
 })();
+</script>
+<script>
+/* Voiceover: files are voiceover-intro.mp3, voiceover-overview.mp3, and voiceover-<project id>.mp3
+   (station, shift, understaffed, soundsmith, cyber, misc). Missing files are skipped quietly. */
+(function () {
+  var a = new Audio(), enabled = true, unlocked = false, cur = null, played = {}, timer = null, ticking = false;
+  var btn = document.getElementById('voBtn'), label = document.getElementById('voLabel'), now = document.getElementById('voNow');
+  try { if (sessionStorage.getItem('vo-off') === '1') enabled = false; } catch (e) {}
 
+  // tag sections with their audio files
+  function tag(el, file, title) { if (el) { el.setAttribute('data-vo', file); el.setAttribute('data-vo-title', title); } }
+  tag(document.querySelector('.hero'), 'voiceover-intro.mp3', 'Introduction');
+  tag(document.querySelector('section.team'), 'voiceover-overview.mp3', 'Overview');
+  var entries = [].slice.call(document.querySelectorAll('details.entry'));
+  entries.forEach(function (d) {
+    tag(d, 'voiceover-' + d.id + '.mp3', d.querySelector('h3').textContent);
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ghost vo-play'; b.textContent = '▶ Play voiceover';
+    b.addEventListener('click', function () { if (!unlocked) { unlocked = true; enabled = true; } start(d, true); ui(); });
+    var body = d.querySelector('.entry-body');
+    body.insertBefore(b, body.firstChild);
+  });
+  var cands = [].slice.call(document.querySelectorAll('[data-vo]'));
+
+  function title(el) { return el.getAttribute('data-vo-title'); }
+  function ui() {
+    label.textContent = !unlocked ? 'Tap anywhere to start voiceover' : (enabled ? 'Voiceover: on' : 'Voiceover: off');
+    btn.setAttribute('aria-pressed', String(unlocked && enabled));
+  }
+  function stop() { a.pause(); cur = null; now.textContent = ''; }
+  function start(el, force) {
+    if (!el || (cur === el && !a.paused && !force)) return;
+    a.pause(); a.src = el.getAttribute('data-vo'); cur = el;
+    played[el.getAttribute('data-vo')] = 1;
+    var p = a.play(); if (p && p.catch) p.catch(function () {});
+    now.textContent = 'Now playing: ' + title(el);
+  }
+  a.addEventListener('ended', function () { now.textContent = ''; });
+  a.addEventListener('error', function () { now.textContent = ''; cur = null; }); // missing file: skip quietly
+
+  // which section is under the middle of the screen? (closed grid cards are skipped; open and featured ones are full width)
+  function active() {
+    var vh = innerHeight;
+    for (var i = 0; i < cands.length; i++) {
+      var c = cands[i];
+      if (c.hidden) continue;
+      if (c.matches('details.entry') && !c.open && !c.classList.contains('feat')) continue;
+      var r = c.getBoundingClientRect();
+      if (r.top < vh * .65 && r.bottom > vh * .35) return c;
+    }
+    return null;
+  }
+  function check() {
+    ticking = false;
+    if (!enabled || !unlocked) return;
+    var el = active(); clearTimeout(timer);
+    if (!el || el === cur) return;
+    timer = setTimeout(function () { if (active() === el && !played[el.getAttribute('data-vo')]) start(el); }, 350);
+  }
+  addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(check); } }, { passive: true });
+
+  function unlock() { if (unlocked) return; unlocked = true; ui(); if (enabled) { var el = active(); if (el) start(el, true); } }
+  ['click', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (!(e.target.closest && e.target.closest('#vo'))) unlock(); });
+  });
+  btn.addEventListener('click', function () {
+    if (!unlocked) { enabled = true; unlock(); }
+    else {
+      enabled = !enabled;
+      try { sessionStorage.setItem('vo-off', enabled ? '0' : '1'); } catch (e) {}
+      if (!enabled) stop(); else { var el = active(); if (el) start(el, true); }
+    }
+    ui();
+  });
+
+  // opening a project plays its voiceover; closing stops it
+  entries.forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (d.open && enabled && unlocked) start(d, true);
+      else if (!d.open && cur === d) stop();
+    });
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) a.pause(); });
+
+  ui();
+  if (navigator.userActivation && navigator.userActivation.hasBeenActive) setTimeout(unlock, 300);
+})();
 </script>
 </body>
 </html>
