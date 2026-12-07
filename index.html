@@ -521,20 +521,28 @@
 })();
 </script>
 <script>
-/* Voiceover: files are voiceover-intro.mp3, voiceover-overview.mp3, and voiceover-<project id>.mp3
-   (station, shift, understaffed, soundsmith, cyber, misc). Missing files are skipped quietly. */
+/* Voiceover. Audio files go in the same folder as this page; filenames are case-sensitive on most hosts. */
 (function () {
   var a = new Audio(), enabled = true, unlocked = false, cur = null, played = {}, timer = null, ticking = false;
   var btn = document.getElementById('voBtn'), label = document.getElementById('voLabel'), now = document.getElementById('voNow');
   try { if (sessionStorage.getItem('vo-off') === '1') enabled = false; } catch (e) {}
 
   // tag sections with their audio files
+  var VO = {
+    intro: 'Intro.mp3',
+    station: 'Station.mp3',
+    shift: 'Shift.mp3',
+    understaffed: 'Understaffed.mp3',
+    soundsmith: 'Soundsmith.mp3',
+    cyber: 'CyberScanners.mp3'
+    // misc: no clip yet. Add  misc: 'Misc.mp3'  here later and it works automatically
+  };
   function tag(el, file, title) { if (el) { el.setAttribute('data-vo', file); el.setAttribute('data-vo-title', title); } }
-  tag(document.querySelector('.hero'), 'voiceover-intro.mp3', 'Introduction');
-  tag(document.querySelector('section.team'), 'voiceover-overview.mp3', 'Overview');
+  tag(document.querySelector('.hero'), VO.intro, 'Introduction');
   var entries = [].slice.call(document.querySelectorAll('details.entry'));
   entries.forEach(function (d) {
-    tag(d, 'voiceover-' + d.id + '.mp3', d.querySelector('h3').textContent);
+    if (!VO[d.id]) return; // no clip: no autoplay, no play button
+    tag(d, VO[d.id], d.querySelector('h3').textContent);
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn ghost vo-play'; b.textContent = '▶ Play voiceover';
     b.addEventListener('click', function () { if (!unlocked) { unlocked = true; enabled = true; } start(d, true); ui(); });
@@ -550,7 +558,7 @@
   }
   function stop() { a.pause(); cur = null; now.textContent = ''; }
   function start(el, force) {
-    if (!el || (cur === el && !a.paused && !force)) return;
+    if (!el || !el.getAttribute('data-vo') || (cur === el && !a.paused && !force)) return;
     a.pause(); a.src = el.getAttribute('data-vo'); cur = el;
     played[el.getAttribute('data-vo')] = 1;
     var p = a.play(); if (p && p.catch) p.catch(function () {});
